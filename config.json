@@ -1,0 +1,106 @@
+{
+  "product": {
+    "name": "TestMu Embody",
+    "url": "https://www.testmuai.com/embody/",
+    "repo": "https://github.com/LambdaTest/embody",
+    "description": "Give your AI agent its own machine. Real iPhones and Android phones, Android emulators, Macs with the iOS Simulator, Linux desktops and cloud browsers (Chrome over CDP), through one hosted MCP server.",
+    "already_listed_markers": [
+      "testmuai.com/embody",
+      "lambdatest/embody",
+      "testmu embody"
+    ]
+  },
+  "competitors": {
+    "e2b.dev": [
+      "e2b"
+    ],
+    "daytona.io": [
+      "daytona"
+    ],
+    "modal.com": [],
+    "baseten.co": [
+      "baseten"
+    ],
+    "together.ai": [],
+    "browserbase.com": [
+      "browserbase"
+    ],
+    "northflank.com": [
+      "northflank"
+    ],
+    "fly.io": [],
+    "blaxel.ai": [
+      "blaxel"
+    ],
+    "upstash.com": [],
+    "beam.cloud": [],
+    "koyeb.com": [
+      "koyeb"
+    ],
+    "railway.com": [],
+    "hyperbrowser.ai": [
+      "hyperbrowser"
+    ],
+    "namespace.so": [],
+    "novita.ai": [],
+    "runloop.ai": [
+      "runloop"
+    ],
+    "freestyle.sh": [],
+    "tensorlake.ai": [
+      "tensorlake"
+    ],
+    "sprites.dev": [],
+    "codesandbox.io": [
+      "codesandbox"
+    ],
+    "morph.so": [],
+    "mobilerun.ai": [
+      "mobilerun"
+    ],
+    "limrun.net": [
+      "limrun"
+    ],
+    "kernel.sh": [],
+    "bunnyshell.com": [
+      "bunnyshell"
+    ]
+  },
+  "search_terms": [
+    "e2b",
+    "daytona",
+    "browserbase",
+    "hyperbrowser",
+    "blaxel",
+    "runloop",
+    "northflank",
+    "koyeb",
+    "tensorlake",
+    "mobilerun"
+  ],
+  "list_topics": [
+    "awesome-list",
+    "awesome",
+    "awesome-lists",
+    "mcp-servers",
+    "ai-tools",
+    "sandbox"
+  ],
+  "filters": {
+    "min_competitors": 2,
+    "min_stars": 10,
+    "max_days_since_push": 180
+  },
+  "contributing_red_flags": [
+    "no commercial",
+    "non-commercial only",
+    "self-promotion",
+    "self promotion",
+    "open source only",
+    "open-source only",
+    "must be open source",
+    "must be open-source",
+    "no paid",
+    "no saas"
+  ]
+}

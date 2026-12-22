@@ -1,0 +1,4 @@
+data/
+candidates*.csv
+__pycache__/
+.env
