@@ -149,6 +149,77 @@ class CheckRepoTests(unittest.TestCase):
         self.assertNotIn("[TestMu Embody]", row["Notes"])
 
 
+class NoiseTests(unittest.TestCase):
+    def check(self, r, **kw):
+        return scout.check_repo(FakeGitHub({r["full_name"]: README}), r, CONFIG, PATTERNS, NOW, **kw)
+
+    def test_personal_star_lists(self):
+        self.assertEqual(self.check(repo("u/awesome"))[1], "personal starred-repos list")
+        self.assertEqual(self.check(repo("u/awesome-stars"))[1], "personal starred-repos list")
+        self.assertEqual(self.check(repo("u/x", description="My starred repos"))[1], "personal starred-repos list")
+
+    def test_off_topic(self):
+        self.assertEqual(self.check(repo("u/awesome-ai-startups-hiring"))[1], "off topic")
+        self.assertEqual(self.check(repo("u/awesome-ai-agent-attacks"))[1], "off topic")
+
+    def test_real_lists_kept(self):
+        for name in ("u/awesome-ai-sandboxes", "u/free-for-dev", "u/awesome-mcp-servers"):
+            self.assertIsNone(self.check(repo(name))[1], name)
+
+    def test_lists_only(self):
+        proj = repo("o/agent-kit", description="SDK")
+        self.assertEqual(self.check(proj, lists_only=True)[1], "project (--lists-only)")
+        self.assertIsNone(self.check(proj)[1])
+        self.assertIsNone(self.check(repo(), lists_only=True)[1])
+
+
+class WriteRowsTests(unittest.TestCase):
+    def test_sorted_and_complete(self):
+        lst = "Repo (awesome list)"
+        rows = [dict.fromkeys(scout.SHEET_COLUMNS, "") for _ in range(2)]
+        rows[0].update({"tierA": "2", "Notes": "5 stars", "Category": lst, "Opportunity": "low"})
+        rows[1].update({"tierA": "9", "Notes": "5 stars", "Category": lst, "Opportunity": "high"})
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "c.csv")
+            scout.write_rows(path, rows)
+            got = list(csv.DictReader(open(path, encoding="utf-8")))
+            self.assertEqual([r["Opportunity"] for r in got], ["high", "low"])
+            self.assertEqual(os.listdir(d), ["c.csv"])
+
+
+class MainTests(unittest.TestCase):
+    def test_partial_results_saved_when_stopped(self):
+        good, bad = repo("o/awesome-a"), repo("o/awesome-b")
+
+        class Boom(FakeGitHub):
+            def readme(self, name):
+                if name == bad["full_name"]:
+                    raise RuntimeError("rate limit resets in 3000s")
+                return README
+
+        class FakeAPI(Boom):
+            def __init__(self, token=None):
+                super().__init__({})
+
+            def search_repos(self, q):
+                return [good, bad]
+
+        with tempfile.TemporaryDirectory() as d:
+            sheet = os.path.join(d, "s.csv")
+            out = os.path.join(d, "c.csv")
+            with open(sheet, "w", encoding="utf-8") as f:
+                f.write(",".join(scout.SHEET_COLUMNS) + "\n")
+            orig = scout.GitHub
+            scout.GitHub = FakeAPI
+            try:
+                with self.assertRaises(RuntimeError):
+                    scout.main(["--sheet", sheet, "--out", out, "--query", "x", "--workers", "1"])
+            finally:
+                scout.GitHub = orig
+            got = list(csv.DictReader(open(out, encoding="utf-8")))
+            self.assertEqual([r["Opportunity"] for r in got], ["awesome-a"])
+
+
 class RateLimitTests(unittest.TestCase):
     def test_404_is_none(self):
         import urllib.error

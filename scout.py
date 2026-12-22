@@ -8,7 +8,8 @@ and opens no pull requests.
 
 Usage:
     python3 scout.py --sheet outreach.csv [--out candidates.csv]
-                     [--max-queries N] [--max-repos N] [--query Q ...]
+                     [--lists-only] [--workers N] [--max-queries N]
+                     [--max-repos N] [--query Q ...]
 
 Set GITHUB_TOKEN (read-only, no repo permissions needed) for 30 searches a
 minute and 5,000 API calls an hour. Without it GitHub allows 10 and 60.
@@ -23,6 +24,7 @@ import re
 import ssl
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -215,6 +217,18 @@ def category_for(repo):
     return "Repo (project)"
 
 
+def noise_reason(repo, config):
+    """Repos that look like lists but take no pull requests, or are off topic."""
+    name = repo["name"].lower()
+    desc = (repo.get("description") or "").lower()
+    ex = config["exclude"]
+    if name in ex["personal_list_names"] or any(w in name or w in desc for w in ex["personal_list_words"]):
+        return "personal starred-repos list"
+    if any(w in name or w in desc for w in ex["off_topic_words"]):
+        return "off topic"
+    return None
+
+
 def contributing_flags(gh, full_name, config):
     for path in CONTRIBUTING_PATHS:
         text = gh.file(full_name, path)
@@ -229,9 +243,10 @@ def days_since(iso, now):
     return (now - then).days
 
 
-def check_repo(gh, repo, config, patterns, now):
+def check_repo(gh, repo, config, patterns, now, lists_only=False):
     """Return (row, None) for a candidate or (None, reason) for a skip."""
     f = config["filters"]
+    category = category_for(repo)
     if repo.get("archived"):
         return None, "archived"
     if repo.get("fork"):
@@ -240,6 +255,11 @@ def check_repo(gh, repo, config, patterns, now):
         return None, "too few stars"
     if days_since(repo["pushed_at"], now) > f["max_days_since_push"]:
         return None, "inactive"
+    noise = noise_reason(repo, config)
+    if noise:
+        return None, noise
+    if lists_only and category == "Repo (project)":
+        return None, "project (--lists-only)"
     text = gh.readme(repo["full_name"])
     if not text:
         return None, "no README"
@@ -251,7 +271,6 @@ def check_repo(gh, repo, config, patterns, now):
     lines = text.splitlines()
     idx = first_competitor_line(lines, patterns)
     section = section_for(lines, idx) if idx is not None else ""
-    category = category_for(repo)
     if category == "Repo (project)":
         draft = "Project, not a list: Embody would need adding as a supported provider (code change)"
     else:
@@ -285,6 +304,16 @@ def score(row):
     return (warned, project, -int(row["tierA"]), -stars)
 
 
+def write_rows(path, rows):
+    """Write sorted rows, replacing the file in one step so it is never half written."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
+        w.writeheader()
+        w.writerows(sorted(rows, key=score))
+    os.replace(tmp, path)
+
+
 # ------------------------------------------------------------------------ main
 
 def main(argv=None):
@@ -294,6 +323,8 @@ def main(argv=None):
     ap.add_argument("--config", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json"))
     ap.add_argument("--max-queries", type=int, default=0, help="stop after N searches (0 = all)")
     ap.add_argument("--query", action="append", help="run this search instead of the built-in ones (repeatable)")
+    ap.add_argument("--lists-only", action="store_true", help="skip projects; keep lists and registries")
+    ap.add_argument("--workers", type=int, default=6, help="repos checked at the same time")
     ap.add_argument("--max-repos", type=int, default=0, help="check at most N new repos (0 = all)")
     args = ap.parse_args(argv)
 
@@ -326,20 +357,23 @@ def main(argv=None):
         repos = repos[:args.max_repos]
     now = datetime.now(timezone.utc)
     rows, skipped = [], {}
-    for n, repo in enumerate(repos, 1):
-        row, reason = check_repo(gh, repo, config, patterns, now)
-        if row:
-            rows.append(row)
-        else:
-            skipped[reason] = skipped.get(reason, 0) + 1
-        if n % 25 == 0:
-            log(f"checked {n}/{len(repos)}, {len(rows)} candidates")
-
-    rows.sort(key=score)
-    with open(args.out, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=SHEET_COLUMNS)
-        w.writeheader()
-        w.writerows(rows)
+    try:
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            jobs = [pool.submit(check_repo, gh, r, config, patterns, now, args.lists_only) for r in repos]
+            for n, job in enumerate(as_completed(jobs), 1):
+                row, reason = job.result()
+                if row:
+                    rows.append(row)
+                else:
+                    skipped[reason] = skipped.get(reason, 0) + 1
+                if n % 50 == 0 or n == len(jobs):
+                    log(f"checked {n}/{len(jobs)}, {len(rows)} candidates")
+                    write_rows(args.out, rows)
+    except BaseException:
+        write_rows(args.out, rows)
+        log(f"stopped early: {len(rows)} candidates found so far are saved in {args.out}")
+        raise
+    write_rows(args.out, rows)
     log(f"\n{len(repos)} new repos checked, {len(rows)} candidates written to {args.out}")
     for reason, count in sorted(skipped.items(), key=lambda kv: -kv[1]):
         log(f"  skipped {count}: {reason}")

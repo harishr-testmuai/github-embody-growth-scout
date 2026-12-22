@@ -102,5 +102,29 @@
     "must be open-source",
     "no paid",
     "no saas"
-  ]
+  ],
+  "exclude": {
+    "personal_list_names": [
+      "awesome",
+      "awesome-list",
+      "stars",
+      "my-stars",
+      "starred"
+    ],
+    "personal_list_words": [
+      "awesome-stars",
+      "github-stars",
+      "starred",
+      "my stars",
+      "my github stars"
+    ],
+    "off_topic_words": [
+      "hiring",
+      "jobs",
+      "job board",
+      "attack",
+      "incident",
+      "vulnerabilit"
+    ]
+  }
 }

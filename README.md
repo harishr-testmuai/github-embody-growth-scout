@@ -36,6 +36,8 @@ Step 1 posts nothing and opens no pull requests.
 
 Options:
 
+- `--lists-only`: skip projects and keep only lists and registries
+- `--workers N`: how many repos to check at the same time (default 6)
 - `--max-queries N`: stop after N searches
 - `--max-repos N`: check at most N new repos
 - `--query "..."`: run your own GitHub search instead of the built-in ones (repeatable)
@@ -52,6 +54,8 @@ Python 3.9 or later, standard library only.
 **Skips** a repo when:
 - it is already anywhere in the sheet
 - it is archived or a fork
+- it is a personal "my starred repos" list, which takes no pull requests
+- it is off topic, for example a jobs or security-incident list
 - it has fewer than 10 stars
 - nothing was pushed in 180 days
 - its README already mentions Embody
@@ -74,6 +78,10 @@ Python 3.9 or later, standard library only.
 3. more stars first
 
 Rows with a CONTRIBUTING warning go last.
+
+**Saving:** the output file is rewritten every 50 repos. If a run stops early,
+for example because the GitHub rate limit resets too far away, the candidates
+found so far are kept.
 
 ## Tests
 
